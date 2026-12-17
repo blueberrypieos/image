@@ -18,9 +18,9 @@
 # packages of the same names, or add to them. OUTDIR defaults to out. It
 # gets blueberry-pie-os-arm64-VERSION-hfs.img.xz and -zfs.img.xz, a
 # .manifest for each, which lists the packages installed, and SHA256SUMS.
-# The user pie, uid 501, is in admin, staff and wheel. Its record is in
+# The user pie, uid 501, is in admin, staff, video and wheel. Its record is in
 # OpenDirectory, in /var/db/dslocal, with the password blueberry. sshd
-# accepts it from the first boot.
+# accepts it from the first boot. /etc/pie/login.conf logs pie in at boot.
 # SOURCE_DATE_EPOCH defaults to the last commit's date. Without git
 # history it must be set. With the same packages and the same epoch, the
 # images are the same.
@@ -98,13 +98,13 @@ fetch() {
 	cp "$W/manifest" "$OUTDIR/$NAME-zfs.manifest"
 }
 
-# add_pie ROOT: pie's record in OpenDirectory, in admin, staff and wheel.
+# add_pie ROOT: pie's record in OpenDirectory, in admin, staff, video and wheel.
 add_pie() {
 	local root="$1" g f
 	local dslocal="$root/private/var/db/dslocal"
 	local node="$dslocal/nodes/Default"
 	local templates="$root/usr/share/base-files/dslocal"
-	for g in admin staff wheel; do
+	for g in admin staff video wheel; do
 		[ -f "$templates/groups/$g.plist" ] || { echo "build.sh: base-files has no $g group record" >&2; exit 1; }
 	done
 	for f in master.passwd passwd; do
@@ -119,10 +119,17 @@ add_pie() {
 	printf '%s\n' "$PASSWORD" | fr python3 "$HERE/tools/dslocal-record" user "$node" --name pie \
 		--uid 501 --gid 20 --realname Pie --home /Users/pie --shell /bin/sh \
 		--password-stdin --salt-seed "$NAME" > /dev/null
-	for g in admin staff wheel; do
+	for g in admin staff video wheel; do
 		fr python3 "$HERE/tools/dslocal-record" member "$node" --group "$g" --user pie \
 			--from "$templates/groups/$g.plist" > /dev/null
 	done
+}
+
+# add_login ROOT: /etc/pie/login.conf, which logs pie in at boot.
+add_login() {
+	fr install -d -o 0 -g 0 -m 755 "$1/private/etc/pie"
+	printf 'autologin=pie\n' > "$W/login.conf"
+	fr install -o 0 -g 0 -m 644 "$W/login.conf" "$1/private/etc/pie/login.conf"
 }
 
 # check_boot ROOT: the boot files the image needs.
@@ -186,6 +193,7 @@ fetch "$PACKAGES"
 # The HFS+ image.
 fr "$HERE/tools/installroot.sh" "$W/root" "$W"/debs/*.deb
 add_pie "$W/root"
+add_login "$W/root"
 check_boot "$W/root"
 check_plain "$W/root"
 fr python3 "$HERE/tools/mkhfs.py" -n "Blueberry Pie OS" -s 3072 -J --seed "$NAME" \
@@ -211,6 +219,7 @@ fr ln -s ../../../usr/lib/blueberry-pie-os/dpkg "$W/zfull/private/var/lib/dpkg"
 for d in $DATA_PATHS; do
 	fr cp -a "$W/zfull/$d/." "$W/zroot/$d/"
 done
+add_login "$W/zroot"
 check_boot "$W/zroot"
 check_loader "$W/zroot"
 fr python3 "$HERE/tools/mkhfs.py" -n check -s 1790 --seed "$NAME-zfs" "$W/zroot" "$W/zcheck.hfs"

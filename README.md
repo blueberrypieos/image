@@ -44,6 +44,10 @@ Raspberry Pi only. Boards added later boot the `-zfs` image.
 - The user `pie` is in `admin`, so it may use `sudo`. Its password is
   `blueberry`, and sshd accepts it from the first boot. Change it with
   `passwd` after the first login.
+- `pie` is in `video`. The desktop starts apps as `pie`, and `video` lets
+  them use the GPU.
+- `/etc/pie/login.conf` has `autologin=pie`, so the desktop starts as `pie`
+  at boot, with no login screen. Remove the line to get the login screen.
 - Accounts are in OpenDirectory: opendirectoryd keeps them in
   `/var/db/dslocal`. `build.sh` writes pie's record there.
   `dscl` reads them, and root adds users with it.
